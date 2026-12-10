@@ -122,7 +122,74 @@
     return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0;
   }
 
-  const api = { EPOCH, ROUNDS, DIALS, TOL, dayNumber, rng, makePuzzle, error, score, describe, rank, tile, shareText, applyResult, average };
+  // ---- Rooms: a friend group plays the same chosen games. The whole room lives in its id,
+  // e.g. "k7qd2m-hral-2" = code k7qd2m, games Hue/Length/Area/Line-up, 2 rounds of each.
+  const LETTER = { hue: 'h', ruler: 'r', area: 'a', middle: 'm', lineup: 'l' };
+  const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'; // no 0/o, 1/i/l lookalikes
+  const ROOM_RE = /room-([a-z2-9]{6})-([hraml]{1,5})-([1-3])\b/;
+
+  function newCode(rand = Math.random) {
+    let c = '';
+    for (let i = 0; i < 6; i++) c += CODE_CHARS[Math.floor(rand() * CODE_CHARS.length)];
+    return c;
+  }
+
+  function roomId(code, kinds, reps) {
+    const letters = ROUNDS.filter((k) => kinds.includes(k)).map((k) => LETTER[k]).join('');
+    return `${code}-${letters}-${reps}`;
+  }
+
+  // Accepts a full invite link, "#room-…", "room-…" or a bare id; returns null if it isn't a room.
+  function parseRoom(text) {
+    const m = String(text || '').toLowerCase().replace(/\s+/g, '').match(ROOM_RE) ||
+      ('room-' + String(text || '').toLowerCase().trim()).match(ROOM_RE);
+    if (!m) return null;
+    const kinds = ROUNDS.filter((k) => m[2].includes(LETTER[k]));
+    return { code: m[1], kinds, reps: Number(m[3]), id: roomId(m[1], kinds, Number(m[3])) };
+  }
+
+  // FNV-1a: room code → 32-bit seed
+  function strSeed(s) {
+    let h = 0x811c9dc5;
+    for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return h;
+  }
+
+  // The rounds to play: each game once per rep, in the usual order. Every rep gets its own puzzle.
+  function roomRounds(room) {
+    const out = [];
+    for (let r = 0; r < room.reps; r++) {
+      const p = makePuzzle((strSeed(room.code) + r * 7919) >>> 0);
+      for (const k of room.kinds) out.push({ k, p });
+    }
+    return out;
+  }
+
+  function dailyRounds(day) {
+    const p = makePuzzle(day);
+    return ROUNDS.map((k) => ({ k, p }));
+  }
+
+  // Scoreboard rows from every player document: finished players first by total, then by progress.
+  function leaderboard(players, id, nRounds) {
+    const key = id.replace(/-/g, '_');
+    return players
+      .map(({ uid, rooms }) => ({ uid, e: rooms && rooms[key] }))
+      .filter(({ e }) => e && Array.isArray(e.s))
+      .map(({ uid, e }) => {
+        const s = e.s.slice(0, nRounds).map((v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))));
+        return { uid, scores: s, total: s.reduce((a, b) => a + b, 0), done: s.length >= nRounds, at: Number(e.at) || 0 };
+      })
+      .sort((a, b) => (b.done - a.done) || (b.total - a.total) || (b.scores.length - a.scores.length) || (a.at - b.at));
+  }
+
+  function shareRoom(room, scores) {
+    const total = scores.reduce((a, b) => a + b, 0), max = scores.length * 100;
+    return `Squint room ${room.code} · ${total}/${max} · ${rank(Math.round((total * 500) / max))}\n${scores.map(tile).join('')}`;
+  }
+
+  const api = { EPOCH, ROUNDS, DIALS, TOL, LETTER, dayNumber, rng, makePuzzle, error, score, describe, rank, tile, shareText, applyResult, average,
+    newCode, roomId, parseRoom, strSeed, roomRounds, dailyRounds, leaderboard, shareRoom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Squint = api;
 })(typeof window !== 'undefined' ? window : globalThis);

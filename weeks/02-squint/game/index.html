@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Squint</title>
-<meta name="claude:search" content="Squint is a daily perception game with five short rounds: recall a colour, match a line's length, match a circle's area, find the exact middle of a line with arrow fins, and continue a slanted line hidden behind a band. You drag hairline shapes directly on a dark lightbox stage, fine-tune with arrow keys, and each round scores out of 100 for a day total out of 500 with a shareable grid. It looks like a calibration screen at night: fine cyan, magenta and yellow lines on near-black. A daily brain-teaser in the spirit of Wordle-style games.">
+<meta name="claude:search" content="Squint is a daily perception game with five short rounds: recall a colour, match a line's length, match a circle's area, find the exact middle of a line with arrow fins, and continue a slanted line hidden behind a band. You can also make a room for friends, pick which games it has, and compare scores on a live scoreboard. You drag hairline shapes directly on a dark lightbox stage, fine-tune with arrow keys, and each round scores out of 100 for a day total out of 500 with a shareable grid. It looks like a calibration screen at night: fine cyan, magenta and yellow lines on near-black. A daily brain-teaser in the spirit of Wordle-style games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;125,800&display=swap" rel="stylesheet">
@@ -83,8 +83,53 @@ h2.rainbow{background:linear-gradient(90deg,#ff5a5a,#ffd23f,#3ee07a,#1ec8ff,#b18
 .foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:6px 24px}
 .foot p{margin:0}
 .foot b{color:var(--ink);font-weight:600}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.navb{font:600 14px/1 Archivo,system-ui,sans-serif;min-height:40px;padding:0 14px;border:0;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.navb:hover{box-shadow:inset 0 0 0 1px var(--soft)}
+.navb.hot{background:linear-gradient(100deg,var(--cy),var(--vi) 60%,var(--mg));color:#0b0c10;box-shadow:none}
+.navb:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.create,.lobby{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:20px;align-items:start}
+.panel{background:var(--panel);padding:clamp(18px,2.6vw,30px);display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--cy)}
+.panel.side{border-top-color:var(--vi)}
+.panel h2{color:var(--ink)}
+h3{margin:0;font-size:18px;font-weight:800}
+.lbl{margin:6px 0 -4px;color:var(--soft);font-weight:600;font-size:14px}
+.gpick{display:flex;flex-wrap:wrap;gap:8px}
+.gchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--soft);background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.gchip i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--c)}
+.gchip[aria-pressed=true],.gchip.on{color:var(--ink);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.gchip[aria-pressed=true] i,.gchip.on i{background:var(--c);box-shadow:0 0 8px var(--c)}
+span.gchip{cursor:default;min-height:36px}
+.reps{display:inline-flex;align-self:flex-start;box-shadow:inset 0 0 0 1px var(--line)}
+.reps button{width:52px;min-height:44px;border:0;background:transparent;color:var(--ink);font:800 17px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+.reps button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.reps button:focus-visible,.gchip:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.csum{margin:0;color:var(--soft)}
+#create-go{align-self:flex-start}
+.joinrow{display:flex;gap:8px}
+.joinrow input{flex:1 1 auto;min-height:50px;font:16px Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 12px}
+.joinrow input:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
+.joinrow .btn{flex:none}
+.err2{margin:0;color:var(--mg);font-size:14px}
+.recent{display:flex;flex-wrap:wrap;gap:8px}
+.btn.small{min-height:40px;font-size:14px;padding:0 12px;flex:none}
+.note{margin:0;color:var(--soft);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rcode{margin:0;font-weight:800;font-stretch:125%;font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:.08em;background:linear-gradient(100deg,var(--cy),var(--vi) 55%,var(--mg));-webkit-background-clip:text;background-clip:text;color:transparent}
+.board{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.brow{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto 3.2em;gap:10px;align-items:center;padding:10px 12px;background:var(--bg)}
+.brow.me{box-shadow:inset 0 0 0 1px var(--cy)}
+.bn{font-weight:800;color:var(--soft);font-variant-numeric:tabular-nums}
+.bname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bsegs{display:flex;gap:3px}
+.bsegs i{width:8px;height:18px;background:color-mix(in srgb,var(--c) calc(var(--s) * 100%),var(--line))}
+.bsegs i.todo{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.bt{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.prog{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}
+.prog.many .seg b{display:none}
+.prog.many .seg{justify-content:center;padding:0 2px}
 [hidden]{display:none!important}
-@media(max-width:720px){.play,.done{grid-template-columns:minmax(0,1fr)}.stagebox{max-height:none;max-width:min(100%,56svh)}.seg b{display:none}.seg{justify-content:center}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{gap:12px}}
+@media(max-width:720px){.play,.done,.create,.lobby{grid-template-columns:minmax(0,1fr)}.bsegs i{width:5px}.stagebox{max-height:none;max-width:min(100%,56svh)}.seg b{display:none}.seg{justify-content:center}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{gap:12px}}
 @media(prefers-reduced-motion:reduce){.truth,.timer{animation:none}.timer{stroke-dashoffset:50}}
 </style>
 </head>
@@ -93,6 +138,10 @@ h2.rainbow{background:linear-gradient(90deg,#ff5a5a,#ffd23f,#3ee07a,#1ec8ff,#b18
   <header class="top">
     <h1>Squint<span>.</span></h1>
     <p class="sub" id="sub">Five quick tests of your eye. New set every day.</p>
+    <nav class="nav" aria-label="Modes">
+      <button type="button" class="navb" id="nav-today">Today</button>
+      <button type="button" class="navb hot" id="nav-friends">Play with friends</button>
+    </nav>
   </header>
   <div class="prog" id="prog" aria-label="Round progress"></div>
 
@@ -128,12 +177,58 @@ h2.rainbow{background:linear-gradient(90deg,#ff5a5a,#ffd23f,#3ee07a,#1ec8ff,#b18
       <div class="btns">
         <button class="btn" id="share" type="button">Copy result</button>
         <button class="btn ghost" id="practice" type="button">Practice set</button>
+        <button class="btn ghost" id="toroom" type="button" hidden>Back to the room</button>
         <button class="btn ghost" id="today" type="button" hidden>Back to today</button>
       </div>
       <textarea class="copyout" id="copyout" rows="2" readonly hidden aria-label="Result text"></textarea>
       <p class="next" id="next"></p>
     </section>
     <section class="rows" id="rows" aria-label="Round scores"></section>
+  </main>
+
+  <main class="create" id="create" hidden>
+    <section class="panel">
+      <h2>Play with friends</h2>
+      <p class="how">Choose the games and how many rounds of each. Everyone who opens the room gets the same puzzles, plays once, and the scores line up live.</p>
+      <p class="lbl">Games</p>
+      <div class="gpick" id="gpick"></div>
+      <p class="lbl">Rounds of each game</p>
+      <div class="reps" id="reps" role="group" aria-label="Rounds of each game">
+        <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button>
+      </div>
+      <p class="csum" id="csum"></p>
+      <button class="btn" id="create-go" type="button">Create room</button>
+    </section>
+    <section class="panel side">
+      <h3>Join a room</h3>
+      <form id="join" class="joinrow">
+        <label class="sr" for="joincode">Room code or invite link</label>
+        <input id="joincode" autocomplete="off" spellcheck="false" placeholder="Code or invite link">
+        <button class="btn" type="submit">Join</button>
+      </form>
+      <p class="err2" id="joinerr" hidden>That doesn't look like a room. Codes look like k7qd2m-hral-2.</p>
+      <div id="recent" hidden><h3>Your rooms</h3><div class="recent" id="recentlist"></div></div>
+      <p class="note">Friends open Squint on claude.ai, signed in. For their scores to post, share it with them as Contributors; view-only people can play but not post.</p>
+    </section>
+  </main>
+
+  <main class="lobby" id="lobby" hidden>
+    <section class="panel">
+      <p class="step">Room code</p>
+      <p class="rcode" id="rcode"></p>
+      <div class="gpick" id="rgames"></div>
+      <p class="how" id="rmeta"></p>
+      <div class="btns">
+        <button class="btn" id="rplay" type="button">Start playing</button>
+        <button class="btn ghost" id="rinvite" type="button">Copy invite</button>
+      </div>
+      <textarea class="copyout" id="copyout2" rows="3" readonly hidden aria-label="Text to copy"></textarea>
+    </section>
+    <section class="panel side">
+      <h3>Scoreboard</h3>
+      <p class="note" id="bnote"></p>
+      <ol class="board" id="board"></ol>
+    </section>
   </main>
 
   <footer class="foot">

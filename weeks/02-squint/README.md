@@ -14,6 +14,17 @@
 |---|---|---|
 | ![lineup](screenshots/3b-lineup-reveal.png) | ![results](screenshots/4-results.png) | ![phone](screenshots/5-phone-lineup.png) |
 
+| Room: pick the games | Room: live scoreboard |
+|---|---|
+| ![create a room](screenshots/6-room-create.png) | ![room scoreboard](screenshots/7-room-scoreboard.png) |
+
+## Play with friends (rooms)
+- **Create a room:** pick any of the five games and 1–3 rounds of each. You get a 6-character code and an invite link.
+- **The room lives in its id.** `k7qd2m-hral-2` means code `k7qd2m`, games **H**ue, **R**uler/Length, **A**rea, **L**ine-up, 2 rounds each. The puzzles are generated from the code, so everyone with the link gets the same ones, on any device, with no server.
+- **Live scoreboard** (only on the claude.ai-hosted version): each player has one database document, `players/<their id>`, holding a map of room → scores. Rules let everyone read and each person write only their own. The scoreboard listens to all player documents and ranks finished players by total, then players still going by progress.
+- **One attempt per person:** progress saves after every round. A reload resumes, and playing on a second device picks up the scores already posted.
+- **Who can post:** friends need a claude.ai account and Contributor access to the artifact. View-only people can play but can't post: the platform refuses view-level writes regardless of rules (confirmed when declaring them). Off claude.ai (GitHub Pages, a local file), rooms still work as "same puzzles for everyone"; the page says the scoreboard isn't available and players compare copied results.
+
 ## The problem
 Daily puzzle games (Wordle and the many "-dles" after it) work because they are short, the same for everyone, and easy to compare. Almost all of them test **words or trivia**. A few test perception, but the best-known one, Perceptle, has been copied by at least ten lookalike sites running the same five tests, so a clone would add nothing.
 
@@ -43,7 +54,7 @@ Each round is 0–100, linear in the error. Ratios use `|ln(guess/target)|`, so 
 - [x] Works on a phone (one-thumb slider, everything fits one screen)
 
 **Out (on purpose):**
-- Accounts, global leaderboard, server (would need a backend and anti-cheat; not a one-week job)
+- A public global leaderboard and anti-cheat (room scoreboards are among friends; anyone with Contributor access could post a fake score)
 - Sound or rhythm rounds (autoplay audio is unreliable on mobile)
 - Archive of past days
 
@@ -65,7 +76,7 @@ cd weeks/02-squint/game
 open index.html            # or just double-click it
 ```
 ```bash
-node --test test/*.test.js # 11 logic tests
+node --test test/*.test.js # 16 logic tests
 ```
 
 ## Who did what
@@ -74,9 +85,11 @@ node --test test/*.test.js # 11 logic tests
 | **Human decisions** | "Let's build one" after a search for games like Perceptle; it goes in as Week 02. |
 | **Delegated to AI** | Choosing the five tests (with the rule "no Perceptle clone"), scoring tolerances, the whole implementation, visual design (printer's calibration sheet: registration marks, CMY inks), docs. |
 | **Verification** | 10 unit tests over 2,000 seeds (ranges, determinism, scoring symmetry, streaks). A scripted headless-browser run of a full day at 1280px and 390px: no console errors, no sideways scroll, reload shows the finished result instead of a replay. |
-| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. **v2 (owner feedback: "clunky, lines too bold, dull")**: the slider was replaced by direct dragging, lines became fixed-width hairlines, and the look moved to a dark lightbox with one colour per round. The scripted run caught two v2 bugs: Enter right after a ‹ › press nudged again instead of locking in, and a CSS selector blew the small corner marks up into a full-stage crosshair (which would also have handed players a level reference). **v3 (owner call: replace the last two rounds)**: Level and Clock became Middle (Müller-Lyer) and Line-up (Poggendorff), both drag-and-precision rounds. Clock was the only non-visual test, and Level's illusion was weakened by the square stage edges. Progress saved under the old rounds is dropped, so that day replays instead of crashing on missing rounds. |
+| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. **v2 (owner feedback: "clunky, lines too bold, dull")**: the slider was replaced by direct dragging, lines became fixed-width hairlines, and the look moved to a dark lightbox with one colour per round. The scripted run caught two v2 bugs: Enter right after a ‹ › press nudged again instead of locking in, and a CSS selector blew the small corner marks up into a full-stage crosshair (which would also have handed players a level reference). **v3 (owner call: replace the last two rounds)**: Level and Clock became Middle (Müller-Lyer) and Line-up (Poggendorff), both drag-and-precision rounds. Clock was the only non-visual test, and Level's illusion was weakened by the square stage edges. Progress saved under the old rounds is dropped, so that day replays instead of crashing on missing rounds. **v4 (owner: rooms with friends, choose the games)**: room ids carry the whole config, and scores go into one database document per player. Verified: the rules refuse writing another player's document; a scripted run with an in-memory fake database posted one write per round, resolved a friend's name and ranked them; the join box rejects junk; daily mode is unchanged. Not verified: two real accounts on claude.ai at once. |
 
 ## What's missing / next
+- **Rooms haven't been tested with two real people yet.** The database code ran against a fake in the test; the first real two-account game is the real test.
+- Room entries are never pruned. One player document holds about 400 rooms before hitting the platform's 256 KiB document limit, which is plenty for friends but not forever.
 - **Scoring tolerances are guesses**, not measured. The 6% cut-offs for Middle and Line-up are the least certain: I didn't base them on published bias sizes. They need real players: log a week of scores and tune so the median round lands around 60–70.
 - Drag uses absolute position. On a phone, your finger covers the knob; a "drag anywhere, move relative" mode might feel better, so test it with real players.
 - Colours are chosen in HSL, which isn't perceptually even: 10° of hue in greens looks smaller than 10° in reds. Switching to OKLCH would make Hue rounds fairer.

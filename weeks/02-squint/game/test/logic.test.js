@@ -103,3 +103,44 @@ test('stats: streaks, best, and no double counting', () => {
   assert.equal(s.streak, 1);
   assert.equal(S.average(s), 283);
 });
+
+test('room ids round-trip through links, hashes and bare codes', () => {
+  const id = S.roomId('k7qd2m', ['lineup', 'hue', 'area'], 2);
+  assert.equal(id, 'k7qd2m-hal-2'); // canonical game order, whatever order they were picked in
+  for (const t of [id, '#room-' + id, 'room-' + id, 'https://claude.ai/artifact/x#room-' + id, ' K7QD2M-HAL-2 ']) {
+    assert.deepEqual(S.parseRoom(t), { code: 'k7qd2m', kinds: ['hue', 'area', 'lineup'], reps: 2, id });
+  }
+  assert.equal(S.parseRoom('hello'), null);
+  assert.equal(S.parseRoom('room-k7qd2m-hal-4'), null); // 1–3 rounds only
+  assert.equal(S.parseRoom('room-k7qd2m--2'), null); // at least one game
+});
+
+test('new codes use the unambiguous alphabet', () => {
+  for (let i = 0; i < 200; i++) assert.match(S.newCode(), /^[a-hj-km-np-z2-9]{6}$/);
+});
+
+test('room rounds: same room, same puzzles; each rep differs', () => {
+  const room = S.parseRoom('abcdef-hm-3');
+  const a = S.roomRounds(room), b = S.roomRounds(room);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.map((r) => r.k), ['hue', 'middle', 'hue', 'middle', 'hue', 'middle']);
+  assert.notDeepEqual(a[0].p, a[2].p);
+  assert.notDeepEqual(S.roomRounds(S.parseRoom('abcdeg-hm-3'))[0].p, a[0].p);
+});
+
+test('leaderboard: finished first, by total; junk data is clamped', () => {
+  const id = 'abcdef-hr-1';
+  const players = [
+    { uid: 'u1', rooms: { abcdef_hr_1: { s: [90, 80], at: 5 } } },
+    { uid: 'u2', rooms: { abcdef_hr_1: { s: [100], at: 1 } } },
+    { uid: 'u3', rooms: { abcdef_hr_1: { s: [999, -4], at: 2 } } },
+    { uid: 'u4', rooms: { other_room_1: { s: [100, 100] } } },
+    { uid: 'u5' },
+  ];
+  const lb = S.leaderboard(players, id, 2);
+  assert.deepEqual(lb.map((r) => [r.uid, r.total, r.done]), [['u1', 170, true], ['u3', 100, true], ['u2', 100, false]]);
+});
+
+test('room share text scales the rank to the number of rounds', () => {
+  assert.equal(S.shareRoom({ code: 'abcdef' }, [90, 90]), 'Squint room abcdef · 180/200 · Eagle eye\n🟩🟩');
+});
