@@ -2,16 +2,16 @@
   const S = window.Squint;
   const $ = (id) => document.getElementById(id);
   const KEY = 'squint.v1';
-  const NAMES = { hue: 'Hue', ruler: 'Length', area: 'Area', level: 'Level', clock: 'Clock' };
-  const ACC = { hue: 'var(--rd)', ruler: 'var(--ye)', area: 'var(--or)', level: 'var(--cy)', clock: 'var(--vi)' };
+  const NAMES = { hue: 'Hue', ruler: 'Length', area: 'Area', middle: 'Middle', lineup: 'Line-up' };
+  const ACC = { hue: 'var(--rd)', ruler: 'var(--ye)', area: 'var(--or)', middle: 'var(--cy)', lineup: 'var(--vi)' };
   const HOW = {
     hue: 'Memorize this colour. When it fades, drag around the ring until the circle matches it.',
     ruler: 'Drag the end of the blue line until it is exactly as long as the white one.',
     area: 'Drag the corner until the square covers the same area as the circle.',
-    level: 'Drag to turn the blue rod until it is perfectly level. Ignore the tilted frame.',
-    clock: 'Press Start (or Space), then Stop when exactly {s} seconds have passed. No clock is shown.',
+    middle: 'Drag the blue mark to the exact middle of the white line. The fins at the ends are there to fool you.',
+    lineup: 'The white line runs behind the grey band. Drag the blue line up or down so it comes out exactly where the white one would.',
   };
-  const STEP = { hue: 1, ruler: 0.2, area: 0.2, level: 0.2 }; // one fine nudge, in each round's units
+  const STEP = { hue: 1, ruler: 0.2, area: 0.2, middle: 0.002, lineup: 0.1 }; // one fine nudge, in each round's units
   const W = 'vector-effect="non-scaling-stroke"';
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -27,6 +27,7 @@
   const rad = (d) => (d * Math.PI) / 180;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const total = (rs) => rs.reduce((a, r) => a + r.s, 0);
+  const slope = (q) => Math.tan(rad(q.ang)) * q.dir; // line-up: dy per dx
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // A straight hairline with optional end ticks, constant pixel width at any stage size
@@ -74,23 +75,23 @@
            <g class="me"><rect x="${x}" y="${y}" width="${g}" height="${g}" fill="rgb(30 200 255 / .16)" stroke="var(--cy)" stroke-width="1.5" ${W}/></g>`;
       if (live) h += knob(x + g, y + g);
       if (rev) { const s = p.r * Math.sqrt(Math.PI); h += `<g class="truth"><rect x="${70 - s / 2}" y="${50 - s / 2}" width="${s}" height="${s}" fill="none" stroke="var(--mg)" stroke-width="1.5" ${W}/></g>`; }
-    } else if (k === 'level') {
-      const [ax, ay] = [50 + 26 * Math.cos(rad(g)), 50 + 26 * Math.sin(rad(g))];
-      h = `<circle cx="50" cy="50" r="48" fill="#171a21"/>
-           <rect x="18" y="18" width="64" height="64" fill="none" stroke="var(--ink)" stroke-width="1.5" ${W} transform="rotate(${p.tilt} 50 50)"/>
-           <g class="me">${line(100 - ax, 100 - ay, ax, ay, 'var(--cy)', 2)}</g><circle cx="50" cy="50" r=".9" fill="var(--ink)"/>`;
-      if (live) h += knob(ax, ay) + knob(100 - ax, 100 - ay);
-      if (rev) h += `<g class="truth">${line(4, 50, 96, 50, 'var(--mg)', 1)}</g>`;
-    } else if (k === 'clock') {
-      const run = ph === 'running';
-      h = `<circle cx="50" cy="50" r="34" fill="none" stroke="${run ? 'var(--vi)' : 'var(--line)'}" stroke-width="${run ? 2 : 1}" ${W}/>`;
-      if (rev) {
-        const max = Math.ceil(Math.max(8, p.secs * 1.4, g));
-        for (let i = 0; i < max; i++) h += line(...polar(38, (i / max) * 360), ...polar(41, (i / max) * 360), 'var(--soft)', 1);
-        h += `<g class="truth"><path d="${arc(34, p.secs / max)}" fill="none" stroke="var(--mg)" stroke-width="2.5" ${W}/></g>
-              <g class="me"><path d="${arc(28, g / max)}" fill="none" stroke="var(--cy)" stroke-width="2.5" ${W}/></g>`;
-      }
-      h += `<circle cx="50" cy="50" r="${run ? 2.2 : 1}" fill="${run ? 'var(--vi)' : 'var(--ink)'}"/>`;
+    } else if (k === 'middle') {
+      // Müller-Lyer figure: the fins at both ends point the same way, so one end is an arrowhead and the other a tail
+      const x1 = p.cx - p.len / 2, x2 = p.cx + p.len / 2, y = p.cy, fx = p.fin * Math.cos(rad(35)), fy = p.fin * Math.sin(rad(35));
+      const L = p.headLeft ? 1 : -1, gx = x1 + g * p.len;
+      h = line(x1, y, x2, y, 'var(--ink)', 1.5);
+      for (const x of [x1, x2]) h += line(x, y, x + L * fx, y - fy, 'var(--ink)', 1.5) + line(x, y, x + L * fx, y + fy, 'var(--ink)', 1.5);
+      h += `<g class="me">${line(gx, y - 6, gx, y + 6, 'var(--cy)', 2)}</g>`;
+      if (live) h += line(gx, y + 6, gx, y + 9, 'var(--cy)', 1) + knob(gx, y + 11.6);
+      if (rev) h += `<g class="truth">${line(p.cx, y - 9, p.cx, y + 9, 'var(--mg)', 1.5)}</g>`;
+    } else if (k === 'lineup') {
+      // Poggendorff figure: a slanted line disappears behind a band; you place where it comes out
+      const xl = 50 - p.w / 2, xr = 50 + p.w / 2, sl = slope(p);
+      h = line(6, p.y0 - sl * (xl - 6), xl, p.y0, 'var(--ink)', 1.5);
+      if (rev) h += `<g class="truth">${line(xl, p.y0, 94, p.y1 + sl * (94 - xr), 'var(--mg)', 1.5)}</g>`;
+      h += `<rect x="${xl}" y="-1" width="${p.w}" height="102" fill="#2a2f39" fill-opacity="${rev ? 0.72 : 1}"/>`;
+      h += `<g class="me">${line(xr, g, 94, g + sl * (94 - xr), 'var(--cy)', 1.5)}</g>`;
+      if (live) h += knob(xr + 10, g + sl * 10);
     }
     stage.innerHTML = h;
   }
@@ -116,15 +117,17 @@
     $('step').textContent = `Round ${st.idx + 1} of 5${st.mode === 'practice' ? ' · practice' : ''}`;
     $('q').textContent = NAMES[k];
     $('q').className = k === 'hue' ? 'rainbow' : '';
-    $('how').textContent = HOW[k].replace('{s}', p.secs?.toFixed(1));
+    $('how').textContent = HOW[k];
     $('how').hidden = ph === 'reveal';
     const tunable = !!STEP[k] && ph !== 'reveal';
     $('less').hidden = $('more').hidden = !tunable;
     $('less').disabled = $('more').disabled = ph !== 'play';
-    $('hint').hidden = k === 'clock' || ph === 'reveal';
+    $('hint').hidden = ph === 'reveal';
+    $('less').textContent = k === 'lineup' ? '↑' : '‹';
+    $('more').textContent = k === 'lineup' ? '↓' : '›';
     const act = $('act');
     act.disabled = ph === 'memo';
-    act.textContent = { memo: 'Memorize…', play: 'Lock in', ready: 'Start', running: 'Stop', reveal: st.idx < 4 ? 'Next round' : 'See results' }[ph];
+    act.textContent = { memo: 'Memorize…', play: 'Lock in', reveal: st.idx < 4 ? 'Next round' : 'See results' }[ph];
     $('verdict').hidden = $('key').hidden = ph !== 'reveal';
     stage.style.cursor = ph === 'play' ? 'crosshair' : 'default';
     progress();
@@ -139,7 +142,7 @@
 
   function startRound() {
     const k = kind(), p = st.puzzle[k], my = ++token;
-    st.phase = k === 'hue' ? 'memo' : k === 'clock' ? 'ready' : 'play';
+    st.phase = k === 'hue' ? 'memo' : 'play';
     if (S.DIALS[k]) st.guess = p.start;
     if (k === 'hue') setTimeout(() => { if (my === token && st.phase === 'memo') { st.phase = 'play'; ui(); stage.focus({ preventScroll: true }); } }, 3000);
     ui();
@@ -160,8 +163,6 @@
 
   function act() {
     if (st.phase === 'play') lock(st.guess);
-    else if (st.phase === 'ready') { st.t0 = performance.now(); st.phase = 'running'; ui(); }
-    else if (st.phase === 'running') lock((performance.now() - st.t0) / 1000);
     else if (st.phase === 'reveal') { st.idx += 1; st.idx < 5 ? startRound() : finish(); }
   }
   $('act').addEventListener('click', act);
@@ -177,10 +178,10 @@
     if (k === 'hue') setGuess((Math.atan2(x, -y) * 180) / Math.PI);
     else if (k === 'ruler') setGuess(pt.x - 34);
     else if (k === 'area') setGuess(2 * Math.max(Math.abs(pt.x - 70), Math.abs(y)));
-    else if (k === 'level') { let a = (Math.atan2(y, x) * 180) / Math.PI; if (a > 90) a -= 180; if (a < -90) a += 180; setGuess(a); }
+    else if (k === 'middle') { const q = st.puzzle.middle; setGuess((pt.x - (q.cx - q.len / 2)) / q.len); }
+    else if (k === 'lineup') { const q = st.puzzle.lineup, xr = 50 + q.w / 2; setGuess(pt.y - slope(q) * (Math.max(pt.x, xr) - xr)); } // the line passes through your finger
   }
   stage.addEventListener('pointerdown', (e) => {
-    if (kind() === 'clock' && (st.phase === 'ready' || st.phase === 'running')) { act(); return; }
     if (st.phase !== 'play') return;
     stage.setPointerCapture(e.pointerId);
     fromPointer(e);
@@ -192,10 +193,11 @@
     // Enter always means "lock in / next", even right after pressing a nudge button
     const k = kind(), onBtn = e.target === $('act');
     if (st.phase === 'play' && STEP[k] && /^Arrow/.test(e.key)) {
-      const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 1;
+      // Up means up on screen for line-up (smaller y); elsewhere Left/Down mean less
+      const dir = k === 'lineup' ? (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1) : (e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 1);
       setGuess(st.guess + dir * STEP[k] * (e.shiftKey ? 10 : 1));
       e.preventDefault();
-    } else if ((e.key === 'Enter' || (e.key === ' ' && k === 'clock')) && !onBtn && !e.repeat) {
+    } else if (e.key === 'Enter' && !onBtn && !e.repeat) {
       act(); e.preventDefault();
     }
   });
@@ -248,7 +250,8 @@
   function boot(data) {
     if (data && data.mode === 'practice' && Array.isArray(data.results)) return begin('practice', data.seed, data.results);
     const day = S.dayNumber();
-    const pr = store.progress && store.progress.day === day ? store.progress.results : [];
+    let pr = store.progress && store.progress.day === day ? store.progress.results : [];
+    if (!pr.every((r, i) => r.k === S.ROUNDS[i])) pr = []; // saved under an older set of rounds
     begin('daily', day, pr);
   }
 

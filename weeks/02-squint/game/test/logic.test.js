@@ -20,9 +20,11 @@ test('puzzles stay inside their dial ranges for many seeds', () => {
     const side = p.area.r * Math.sqrt(Math.PI);
     assert.ok(p.ruler.len >= S.DIALS.ruler[0] && p.ruler.len <= S.DIALS.ruler[1]);
     assert.ok(side >= S.DIALS.area[0] && side <= S.DIALS.area[1]);
-    assert.ok(p.clock.secs >= 2.5 && p.clock.secs <= 7);
-    assert.ok(Math.abs(p.level.tilt) >= 10 && Math.abs(p.level.tilt) <= 26);
-    for (const k of ['ruler', 'area', 'level']) {
+    assert.ok(p.lineup.y1 >= 25 && p.lineup.y1 <= 75, 'lineup exit stays mid-stage');
+    assert.ok(Math.abs(p.middle.cx - 50) >= 3, 'middle line is never centred on the stage');
+    // whole Müller-Lyer figure, fins included, fits on the stage
+    assert.ok(p.middle.cx - p.middle.len / 2 - p.middle.fin >= 0 && p.middle.cx + p.middle.len / 2 + p.middle.fin <= 100);
+    for (const k of ['ruler', 'area', 'middle', 'lineup']) {
       const [a, b] = S.DIALS[k];
       assert.ok(p[k].start >= a && p[k].start <= b, `${k} start in range`);
     }
@@ -32,9 +34,17 @@ test('puzzles stay inside their dial ranges for many seeds', () => {
 test('leaving the dial where it starts scores low', () => {
   for (let seed = 1; seed <= 2000; seed++) {
     const p = S.makePuzzle(seed);
-    for (const k of ['hue', 'ruler', 'area', 'level']) {
+    for (const k of ['hue', 'ruler', 'area', 'middle', 'lineup']) {
       assert.ok(S.score(k, p, p[k].start) <= 30, `seed ${seed} ${k} start scored ${S.score(k, p, p[k].start)}`);
     }
+  }
+});
+
+test('lineup answer is where the hidden line really comes out', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { lineup: q } = S.makePuzzle(seed);
+    const slope = Math.tan((q.ang * Math.PI) / 180) * q.dir;
+    assert.ok(Math.abs(q.y0 + slope * q.w - q.y1) < 1e-9);
   }
 });
 
@@ -44,12 +54,13 @@ test('perfect answers score 100 and errors past tolerance score 0', () => {
   assert.equal(S.score('hue', p, p.hue.h + 360), 100);
   assert.equal(S.score('ruler', p, p.ruler.len), 100);
   assert.equal(S.score('area', p, p.area.r * Math.sqrt(Math.PI)), 100);
-  assert.equal(S.score('level', p, 0), 100);
-  assert.equal(S.score('clock', p, p.clock.secs), 100);
+  assert.equal(S.score('middle', p, 0.5), 100);
+  assert.equal(S.score('lineup', p, p.lineup.y1), 100);
   assert.equal(S.score('hue', p, p.hue.h + 180), 0);
-  assert.equal(S.score('level', p, 12), 0);
-  assert.equal(S.score('clock', p, 0), 0);
-  assert.equal(S.score('clock', p, NaN), 0);
+  assert.equal(S.score('middle', p, 0.57), 0);
+  assert.equal(S.score('lineup', p, p.lineup.y1 + 7), 0);
+  assert.equal(S.score('ruler', p, 0), 0);
+  assert.equal(S.score('lineup', p, NaN), 0);
 });
 
 test('hue error wraps around the colour wheel', () => {
@@ -61,16 +72,18 @@ test('hue error wraps around the colour wheel', () => {
 test('too long and too short by the same factor score the same', () => {
   const p = S.makePuzzle(3);
   assert.equal(S.score('ruler', p, p.ruler.len * 1.1), S.score('ruler', p, p.ruler.len / 1.1));
-  assert.equal(S.score('clock', p, p.clock.secs * 1.2), S.score('clock', p, p.clock.secs / 1.2));
+  assert.equal(S.score('area', p, p.area.r * 2), S.score('area', p, (p.area.r * Math.PI) / 2));
 });
 
 test('describe gives readable feedback', () => {
-  const p = { ruler: { len: 40 }, clock: { secs: 4 }, hue: { h: 100 }, area: { r: 10 } };
+  const p = { ruler: { len: 40 }, hue: { h: 100 }, area: { r: 10 }, lineup: { y1: 50 } };
   assert.equal(S.describe('ruler', p, 44), '10% too long');
   assert.equal(S.describe('ruler', p, 40), 'spot on');
   assert.equal(S.describe('hue', p, 88), '12° off the colour');
-  assert.equal(S.describe('level', p, -2.34), '2.3° off level');
-  assert.equal(S.describe('clock', p, 4.256), '4.26 s against 4.0 s');
+  assert.equal(S.describe('middle', p, 0.477), '2.3% of the line too far left');
+  assert.equal(S.describe('middle', p, 0.5), 'dead centre');
+  assert.equal(S.describe('lineup', p, 47.5), '2.5% of the stage too high');
+  assert.equal(S.describe('lineup', p, 51), '1.0% of the stage too low');
 });
 
 test('share text and ranks', () => {

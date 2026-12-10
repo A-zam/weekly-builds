@@ -6,13 +6,13 @@
 
 **▶ Demo:** open `game/index.html` in a browser (no build, no server). Live link: _GitHub Pages on Sunday_.
 
-| Hue: drag around the ring | Length: your line vs the truth | Level: rod and frame |
+| Hue: drag around the ring | Length: your line vs the truth | Middle: Müller-Lyer fins |
 |---|---|---|
-| ![hue](screenshots/1-hue.png) | ![length](screenshots/2-length-reveal.png) | ![level](screenshots/3-level.png) |
+| ![hue](screenshots/1-hue.png) | ![length](screenshots/2-length-reveal.png) | ![middle](screenshots/3-middle.png) |
 
-| Results | Phone |
-|---|---|
-| ![results](screenshots/4-results.png) | ![phone](screenshots/5-phone-area.png) |
+| Line-up: reveal | Results | Phone |
+|---|---|---|
+| ![lineup](screenshots/3b-lineup-reveal.png) | ![results](screenshots/4-results.png) | ![phone](screenshots/5-phone-lineup.png) |
 
 ## The problem
 Daily puzzle games (Wordle and the many "-dles" after it) work because they are short, the same for everyone, and easy to compare. Almost all of them test **words or trivia**. A few test perception, but the best-known one, Perceptle, has been copied by at least ten lookalike sites running the same five tests, so a clone would add nothing.
@@ -25,8 +25,8 @@ Squint picks **different tests, each based on a documented perception effect**, 
 | **Hue** | See a colour for 3 s, then dial it back in | Colour memory | Degrees around the colour wheel (0 pts at 40°) |
 | **Length** | Stretch a flat line to match an upright one | Vertical–horizontal illusion: upright lines look longer | Ratio of lengths (0 pts at 30% off) |
 | **Area** | Resize a square to cover the same area as a circle | Area estimation (people judge area poorly, often by width) | Ratio of areas (0 pts at 60% off) |
-| **Level** | Turn a rod to true horizontal inside a tilted frame | Rod-and-frame effect: the frame drags your sense of level | Degrees off level (0 pts at 10°) |
-| **Clock** | Press Start, then Stop at exactly N seconds, no timer shown | Interval timing | Ratio of times (0 pts at 40% off) |
+| **Middle** | Drag a mark to the exact middle of a line with arrowhead fins on one end and tail fins on the other | Müller-Lyer illusion: the fins stretch one half and shrink the other. The line is never centred on the stage, so the stage can't be used as a ruler | Distance from true middle, as a share of the line (0 pts at 6%) |
+| **Line-up** | A slanted line runs behind a grey band; drag the line on the far side so it continues exactly | Poggendorff illusion: people misjudge where an interrupted diagonal comes out | Distance from the true exit point, in % of stage height (0 pts at 6%) |
 
 Each round is 0–100, linear in the error. Ratios use `|ln(guess/target)|`, so 10% too long and 10% too short cost the same. Sliders always start well away from the answer, so doing nothing never scores.
 
@@ -49,7 +49,7 @@ Each round is 0–100, linear in the error. Ratios use `|ln(guess/target)|`, so 
 
 ## How it works
 - `logic.js` is pure: puzzle generation (mulberry32 PRNG seeded by the puzzle number), scoring, feedback text, stats. It runs unchanged in the browser and in Node tests.
-- `app.js` is the UI: one SVG "stage" you drag on directly (pointer position → value, so the shape follows your finger), ‹ › buttons and arrow keys for fine steps (Shift for ×10), Enter to lock in. A small state machine per round (`memo → play → reveal`, or `ready → running → reveal` for Clock; tap the stage or press Space).
+- `app.js` is the UI: one SVG "stage" you drag on directly (pointer position → value, so the shape follows your finger), ‹ › buttons and arrow keys for fine steps (Shift for ×10), Enter to lock in. A small state machine per round (`memo → play → reveal` for Hue, `play → reveal` for the rest).
 - Lines are drawn with `vector-effect: non-scaling-stroke`, so they stay 1.5–2 px wide at any screen size instead of thickening on big screens.
 - Puzzle #1 is Mon 7 Dec 2026, counted by the **local** calendar date, the way Wordle does it.
 
@@ -65,7 +65,7 @@ cd weeks/02-squint/game
 open index.html            # or just double-click it
 ```
 ```bash
-node --test test/*.test.js # 10 logic tests
+node --test test/*.test.js # 11 logic tests
 ```
 
 ## Who did what
@@ -74,11 +74,10 @@ node --test test/*.test.js # 10 logic tests
 | **Human decisions** | "Let's build one" after a search for games like Perceptle; it goes in as Week 02. |
 | **Delegated to AI** | Choosing the five tests (with the rule "no Perceptle clone"), scoring tolerances, the whole implementation, visual design (printer's calibration sheet: registration marks, CMY inks), docs. |
 | **Verification** | 10 unit tests over 2,000 seeds (ranges, determinism, scoring symmetry, streaks). A scripted headless-browser run of a full day at 1280px and 390px: no console errors, no sideways scroll, reload shows the finished result instead of a replay. |
-| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. **v2 (owner feedback: "clunky, lines too bold, dull")**: the slider was replaced by direct dragging, lines became fixed-width hairlines, and the look moved to a dark lightbox with one colour per round. The scripted run caught two v2 bugs: Enter right after a ‹ › press nudged again instead of locking in, and a CSS selector blew the small corner marks up into a full-stage crosshair (which would also have handed players a level reference). |
+| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. **v2 (owner feedback: "clunky, lines too bold, dull")**: the slider was replaced by direct dragging, lines became fixed-width hairlines, and the look moved to a dark lightbox with one colour per round. The scripted run caught two v2 bugs: Enter right after a ‹ › press nudged again instead of locking in, and a CSS selector blew the small corner marks up into a full-stage crosshair (which would also have handed players a level reference). **v3 (owner call: replace the last two rounds)**: Level and Clock became Middle (Müller-Lyer) and Line-up (Poggendorff), both drag-and-precision rounds. Clock was the only non-visual test, and Level's illusion was weakened by the square stage edges. Progress saved under the old rounds is dropped, so that day replays instead of crashing on missing rounds. |
 
 ## What's missing / next
-- **Scoring tolerances are guesses**, not measured. They need real players: log a week of scores and tune so the median round lands around 60–70.
-- The Level round's square stage edge is itself a level reference, which weakens the illusion. A circular aperture is drawn, but the stage and page edges are still visible.
+- **Scoring tolerances are guesses**, not measured. The 6% cut-offs for Middle and Line-up are the least certain: I didn't base them on published bias sizes. They need real players: log a week of scores and tune so the median round lands around 60–70.
 - Drag uses absolute position. On a phone, your finger covers the knob; a "drag anywhere, move relative" mode might feel better, so test it with real players.
 - Colours are chosen in HSL, which isn't perceptually even: 10° of hue in greens looks smaller than 10° in reds. Switching to OKLCH would make Hue rounds fairer.
 - No live link yet (GitHub Pages).
