@@ -6,11 +6,13 @@
 
 **▶ Demo:** open `game/index.html` in a browser (no build, no server). Live link: _GitHub Pages on Sunday_.
 
-| Hue: memorize | Length: reveal | Level: rod and frame |
+| Hue: drag around the ring | Length: your line vs the truth | Level: rod and frame |
 |---|---|---|
-| ![hue](screenshots/1-hue-memorize.png) | ![length](screenshots/2-length-reveal.png) | ![level](screenshots/3-level.png) |
+| ![hue](screenshots/1-hue.png) | ![length](screenshots/2-length-reveal.png) | ![level](screenshots/3-level.png) |
 
-![results](screenshots/4-results.png)
+| Results | Phone |
+|---|---|
+| ![results](screenshots/4-results.png) | ![phone](screenshots/5-phone-area.png) |
 
 ## The problem
 Daily puzzle games (Wordle and the many "-dles" after it) work because they are short, the same for everyone, and easy to compare. Almost all of them test **words or trivia**. A few test perception, but the best-known one, Perceptle, has been copied by at least ten lookalike sites running the same five tests, so a clone would add nothing.
@@ -47,11 +49,12 @@ Each round is 0–100, linear in the error. Ratios use `|ln(guess/target)|`, so 
 
 ## How it works
 - `logic.js` is pure: puzzle generation (mulberry32 PRNG seeded by the puzzle number), scoring, feedback text, stats. It runs unchanged in the browser and in Node tests.
-- `app.js` is the UI: one SVG "stage" redrawn on every slider move, one card of controls, a small state machine per round (`memo → play → reveal`, or `ready → running → reveal` for Clock).
+- `app.js` is the UI: one SVG "stage" you drag on directly (pointer position → value, so the shape follows your finger), ‹ › buttons and arrow keys for fine steps (Shift for ×10), Enter to lock in. A small state machine per round (`memo → play → reveal`, or `ready → running → reveal` for Clock; tap the stage or press Space).
+- Lines are drawn with `vector-effect: non-scaling-stroke`, so they stay 1.5–2 px wide at any screen size instead of thickening on big screens.
 - Puzzle #1 is Mon 7 Dec 2026, counted by the **local** calendar date, the way Wordle does it.
 
 ## Stack
-- Plain HTML, CSS and JS. No build step, no dependencies. Google Font (Archivo) with a system fallback.
+- Plain HTML, CSS and JS. No build step, no dependencies. Google Font (Archivo, expanded width for headings) with a system fallback.
 - Tests: Node's built-in `node:test`.
 
 ## Run it locally
@@ -71,10 +74,11 @@ node --test test/*.test.js # 10 logic tests
 | **Human decisions** | "Let's build one" after a search for games like Perceptle; it goes in as Week 02. |
 | **Delegated to AI** | Choosing the five tests (with the rule "no Perceptle clone"), scoring tolerances, the whole implementation, visual design (printer's calibration sheet: registration marks, CMY inks), docs. |
 | **Verification** | 10 unit tests over 2,000 seeds (ranges, determinism, scoring symmetry, streaks). A scripted headless-browser run of a full day at 1280px and 390px: no console errors, no sideways scroll, reload shows the finished result instead of a replay. |
-| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. |
+| **Where AI was wrong** | Its first "start the slider far from the answer" code clamped to the dial's edge. For long targets the start landed near the answer: a seed scored 53 by not touching the slider. The tests caught it; the start now flips to the other side. On a phone the round score first appeared below the fold; moved above the controls after a screenshot check. **v2 (owner feedback: "clunky, lines too bold, dull")**: the slider was replaced by direct dragging, lines became fixed-width hairlines, and the look moved to a dark lightbox with one colour per round. The scripted run caught two v2 bugs: Enter right after a ‹ › press nudged again instead of locking in, and a CSS selector blew the small corner marks up into a full-stage crosshair (which would also have handed players a level reference). |
 
 ## What's missing / next
 - **Scoring tolerances are guesses**, not measured. They need real players: log a week of scores and tune so the median round lands around 60–70.
-- The Level round's square screen edge is itself a level reference, which weakens the illusion. A circular crop is drawn, but the page edges are still visible.
+- The Level round's square stage edge is itself a level reference, which weakens the illusion. A circular aperture is drawn, but the stage and page edges are still visible.
+- Drag uses absolute position. On a phone, your finger covers the knob; a "drag anywhere, move relative" mode might feel better, so test it with real players.
 - Colours are chosen in HSL, which isn't perceptually even: 10° of hue in greens looks smaller than 10° in reds. Switching to OKLCH would make Hue rounds fairer.
 - No live link yet (GitHub Pages).

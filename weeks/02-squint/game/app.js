@@ -3,13 +3,16 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'squint.v1';
   const NAMES = { hue: 'Hue', ruler: 'Length', area: 'Area', level: 'Level', clock: 'Clock' };
+  const ACC = { hue: 'var(--rd)', ruler: 'var(--ye)', area: 'var(--or)', level: 'var(--cy)', clock: 'var(--vi)' };
   const HOW = {
-    hue: 'Memorize this colour. When it fades, turn the dial until the circle matches it.',
-    ruler: 'Stretch the flat line until it is exactly as long as the upright one.',
-    area: 'Resize the square until it covers the same area as the circle.',
-    level: 'Turn the blue rod until it is perfectly level. Ignore the tilted frame.',
-    clock: 'Press Start, then Stop when exactly {s} seconds have passed. No clock is shown.',
+    hue: 'Memorize this colour. When it fades, drag around the ring until the circle matches it.',
+    ruler: 'Drag the end of the blue line until it is exactly as long as the white one.',
+    area: 'Drag the corner until the square covers the same area as the circle.',
+    level: 'Drag to turn the blue rod until it is perfectly level. Ignore the tilted frame.',
+    clock: 'Press Start (or Space), then Stop when exactly {s} seconds have passed. No clock is shown.',
   };
+  const STEP = { hue: 1, ruler: 0.2, area: 0.2, level: 0.2 }; // one fine nudge, in each round's units
+  const W = 'vector-effect="non-scaling-stroke"';
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode: play on without saving */ } };
@@ -18,120 +21,184 @@
   let token = 0;
   let tick = null;
 
+  const stage = $('stage');
   const kind = () => S.ROUNDS[st.idx];
   const hsl = (h, p) => `hsl(${h} ${p.s}% ${p.l}%)`;
   const rad = (d) => (d * Math.PI) / 180;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const total = (rs) => rs.reduce((a, r) => a + r.s, 0);
-  const dial = $('dial');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function dialToValue(k) { const [a, b] = S.DIALS[k]; return a + ((b - a) * dial.value) / 1000; }
-  function valueToDial(k, v) { const [a, b] = S.DIALS[k]; dial.value = Math.round(((v - a) / (b - a)) * 1000); }
-
+  // A straight hairline with optional end ticks, constant pixel width at any stage size
+  function line(x1, y1, x2, y2, col, px, ticks) {
+    let s = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${px}" stroke-linecap="round" ${W}/>`;
+    if (ticks) {
+      const dx = x2 - x1, dy = y2 - y1, n = Math.hypot(dx, dy) || 1, ox = (-dy / n) * ticks, oy = (dx / n) * ticks;
+      for (const [x, y] of [[x1, y1], [x2, y2]]) s += `<line x1="${x - ox}" y1="${y - oy}" x2="${x + ox}" y2="${y + oy}" stroke="${col}" stroke-width="${px}" ${W}/>`;
+    }
+    return s;
+  }
+  const knob = (x, y, col = 'var(--cy)') =>
+    `<circle cx="${x}" cy="${y}" r="2.6" fill="var(--stage)" stroke="${col}" stroke-width="1.5" ${W}/><circle cx="${x}" cy="${y}" r=".7" fill="${col}"/>`;
+  const polar = (r, deg) => [50 + r * Math.sin(rad(deg)), 50 - r * Math.cos(rad(deg))];
   function arc(r, frac) {
-    const f = Math.min(Math.max(frac, 0.001), 0.999), a = f * 2 * Math.PI;
-    return `M50 ${50 - r} A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${50 + r * Math.sin(a)} ${50 - r * Math.cos(a)}`;
+    const f = clamp(frac, 0.001, 0.999), [x, y] = polar(r, f * 360);
+    return `M50 ${50 - r} A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${x} ${y}`;
   }
 
   function draw() {
-    const k = kind(), p = st.puzzle[k], g = st.guess, rev = st.phase === 'reveal';
+    const k = kind(), p = st.puzzle[k], g = st.guess, ph = st.phase, rev = ph === 'reveal', live = ph === 'play';
     let h = '';
     if (k === 'hue') {
       const c = st.puzzle.hue;
-      if (st.phase === 'memo') {
-        h = `<circle cx="50" cy="50" r="34" fill="${hsl(c.h, c)}"/>
-             <circle class="timer" cx="50" cy="50" r="42" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="264" stroke-dashoffset="0"/>`;
-      } else if (rev) {
-        h = `<path d="M50 16 A34 34 0 0 0 50 84 Z" fill="${hsl(c.h, c)}"/><path d="M50 16 A34 34 0 0 1 50 84 Z" fill="${hsl(g, c)}"/>
-             <line x1="50" y1="12" x2="50" y2="88" stroke="var(--bg)" stroke-width="1.2"/>
-             <rect x="14" y="90" width="12" height="3" fill="var(--mg)"/><rect x="74" y="90" width="12" height="3" fill="var(--cy)"/>`;
+      if (ph === 'memo') {
+        h = `<circle cx="50" cy="50" r="30" fill="${hsl(c.h, c)}"/>
+             <path class="timer" d="${arc(40, 0.9999)}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" fill="none" stroke="var(--ink)" stroke-width=".5"/>`;
       } else {
-        h = `<circle cx="50" cy="50" r="34" fill="${hsl(g, c)}"/>`;
+        for (let a = 0; a < 360; a += 4) h += `<path d="M${polar(40, a).join(' ')} A40 40 0 0 1 ${polar(40, a + 4.6).join(' ')}" fill="none" stroke="${hsl(a, c)}" stroke-width="4"/>`;
+        h += rev
+          ? `<path d="M50 20 A30 30 0 0 0 50 80 Z" fill="${hsl(c.h, c)}"/><path d="M50 20 A30 30 0 0 1 50 80 Z" fill="${hsl(g, c)}"/>
+             <g class="me">${line(...polar(34, g), ...polar(46, g), 'var(--cy)', 2)}</g>
+             <g class="truth">${line(...polar(34, c.h), ...polar(46, c.h), 'var(--mg)', 2)}</g>`
+          : `<circle cx="50" cy="50" r="30" fill="${hsl(g, c)}"/>${knob(...polar(40, g), 'var(--ink)')}`;
       }
     } else if (k === 'ruler') {
       const t = rad(p.tilt), dx = (Math.sin(t) * p.len) / 2, dy = (Math.cos(t) * p.len) / 2;
-      h = `<line x1="${20 - dx}" y1="${50 + dy}" x2="${20 + dx}" y2="${50 - dy}" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/>
-           <line x1="34" y1="50" x2="${34 + g}" y2="50" stroke="var(--cy)" stroke-width="2.4" stroke-linecap="round"/>`;
-      if (rev) h += `<line x1="34" y1="56" x2="${34 + p.len}" y2="56" stroke="var(--mg)" stroke-width="1.6" stroke-dasharray="2 1.5"/>`;
+      h = line(20 - dx, 50 + dy, 20 + dx, 50 - dy, 'var(--ink)', 1.5, 1.4);
+      h += `<g class="me">${line(34, 50, 34 + g, 50, 'var(--cy)', 1.5, 1.4)}</g>`;
+      if (live) h += knob(34 + g, 50);
+      if (rev) h += `<g class="truth">${line(34, 57, 34 + p.len, 57, 'var(--mg)', 1.5, 1.4)}</g>`;
     } else if (k === 'area') {
+      const x = 70 - g / 2, y = 50 - g / 2;
       h = `<circle cx="27" cy="50" r="${p.r}" fill="var(--ink)"/>
-           <rect x="${70 - g / 2}" y="${50 - g / 2}" width="${g}" height="${g}" fill="var(--cy)"/>`;
-      if (rev) { const s = p.r * Math.sqrt(Math.PI); h += `<rect x="${70 - s / 2}" y="${50 - s / 2}" width="${s}" height="${s}" fill="none" stroke="var(--mg)" stroke-width="1.2" stroke-dasharray="2 1.5"/>`; }
+           <g class="me"><rect x="${x}" y="${y}" width="${g}" height="${g}" fill="rgb(30 200 255 / .16)" stroke="var(--cy)" stroke-width="1.5" ${W}/></g>`;
+      if (live) h += knob(x + g, y + g);
+      if (rev) { const s = p.r * Math.sqrt(Math.PI); h += `<g class="truth"><rect x="${70 - s / 2}" y="${50 - s / 2}" width="${s}" height="${s}" fill="none" stroke="var(--mg)" stroke-width="1.5" ${W}/></g>`; }
     } else if (k === 'level') {
-      h = `<circle cx="50" cy="50" r="49" fill="var(--stage2)"/>
-           <rect x="17" y="17" width="66" height="66" fill="none" stroke="var(--ink)" stroke-width="2.2" transform="rotate(${p.tilt} 50 50)"/>
-           <line x1="26" y1="50" x2="74" y2="50" stroke="var(--cy)" stroke-width="2.6" stroke-linecap="round" transform="rotate(${g} 50 50)"/>
-           <circle cx="50" cy="50" r="1.6" fill="var(--ink)"/>`;
-      if (rev) h += `<line x1="8" y1="50" x2="92" y2="50" stroke="var(--mg)" stroke-width="1" stroke-dasharray="2 1.5"/>`;
+      const [ax, ay] = [50 + 26 * Math.cos(rad(g)), 50 + 26 * Math.sin(rad(g))];
+      h = `<circle cx="50" cy="50" r="48" fill="#171a21"/>
+           <rect x="18" y="18" width="64" height="64" fill="none" stroke="var(--ink)" stroke-width="1.5" ${W} transform="rotate(${p.tilt} 50 50)"/>
+           <g class="me">${line(100 - ax, 100 - ay, ax, ay, 'var(--cy)', 2)}</g><circle cx="50" cy="50" r=".9" fill="var(--ink)"/>`;
+      if (live) h += knob(ax, ay) + knob(100 - ax, 100 - ay);
+      if (rev) h += `<g class="truth">${line(4, 50, 96, 50, 'var(--mg)', 1)}</g>`;
     } else if (k === 'clock') {
-      const run = st.phase === 'running';
-      h = `<circle cx="50" cy="50" r="34" fill="${run ? 'var(--stage2)' : 'none'}" stroke="var(--line)" stroke-width="5"/>`;
+      const run = ph === 'running';
+      h = `<circle cx="50" cy="50" r="34" fill="none" stroke="${run ? 'var(--vi)' : 'var(--line)'}" stroke-width="${run ? 2 : 1}" ${W}/>`;
       if (rev) {
-        const max = Math.max(10, p.secs * 1.5, g);
-        h += `<path d="${arc(34, p.secs / max)}" fill="none" stroke="var(--mg)" stroke-width="5"/>
-              <path d="${arc(26, g / max)}" fill="none" stroke="var(--cy)" stroke-width="5"/>`;
+        const max = Math.ceil(Math.max(8, p.secs * 1.4, g));
+        for (let i = 0; i < max; i++) h += line(...polar(38, (i / max) * 360), ...polar(41, (i / max) * 360), 'var(--soft)', 1);
+        h += `<g class="truth"><path d="${arc(34, p.secs / max)}" fill="none" stroke="var(--mg)" stroke-width="2.5" ${W}/></g>
+              <g class="me"><path d="${arc(28, g / max)}" fill="none" stroke="var(--cy)" stroke-width="2.5" ${W}/></g>`;
       }
-      h += `<circle cx="50" cy="50" r="${run ? 4 : 2}" fill="var(--ink)"/>`;
+      h += `<circle cx="50" cy="50" r="${run ? 2.2 : 1}" fill="${run ? 'var(--vi)' : 'var(--ink)'}"/>`;
     }
-    $('stage').innerHTML = h;
+    stage.innerHTML = h;
   }
 
-  function marks() {
-    $('marks').innerHTML = S.ROUNDS.map((k, i) => {
+  function progress() {
+    $('prog').innerHTML = S.ROUNDS.map((k, i) => {
       const r = st.results[i], cur = i === st.idx && st.phase !== 'done';
-      const fill = r ? `<circle class="fill" cx="15" cy="15" r="9" opacity="${Math.max(0.12, r.s / 100)}"/>` : '';
-      return `<svg class="mk${cur ? ' now' : ''}" viewBox="0 0 30 30" aria-label="${NAMES[k]}${r ? ': ' + r.s : ''}">${fill}
-        <circle class="ring" cx="15" cy="15" r="9" fill="none" stroke="currentColor" stroke-width="1.4"/>
-        <path d="M15 1v28M1 15h28" stroke="currentColor" stroke-width="1"/></svg>`;
+      const w = r ? r.s : cur ? 0 : 0;
+      return `<div class="seg${cur ? ' now' : ''}" style="--c:${ACC[k]}"><i style="width:${w}%"></i><b>${NAMES[k]}</b><em>${r ? r.s : ''}</em></div>`;
     }).join('');
+  }
+
+  function countUp(el, to) {
+    if (calm.matches) { el.firstChild.nodeValue = to; return; }
+    const t0 = performance.now();
+    const step = (t) => { const f = Math.min(1, (t - t0) / 600); el.firstChild.nodeValue = Math.round(to * (1 - (1 - f) ** 3)); if (f < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
 
   function ui() {
     const k = kind(), p = st.puzzle[k], ph = st.phase;
+    document.documentElement.style.setProperty('--acc', ACC[k]);
     $('step').textContent = `Round ${st.idx + 1} of 5${st.mode === 'practice' ? ' · practice' : ''}`;
     $('q').textContent = NAMES[k];
+    $('q').className = k === 'hue' ? 'rainbow' : '';
     $('how').textContent = HOW[k].replace('{s}', p.secs?.toFixed(1));
-    $('dialrow').hidden = k === 'clock' || ph === 'reveal';
     $('how').hidden = ph === 'reveal';
-    dial.disabled = ph !== 'play';
-    dial.style.setProperty('--trk', k === 'hue'
-      ? `linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map((h) => hsl(h, st.puzzle.hue)).join(',')})` : '');
+    const tunable = !!STEP[k] && ph !== 'reveal';
+    $('less').hidden = $('more').hidden = !tunable;
+    $('less').disabled = $('more').disabled = ph !== 'play';
+    $('hint').hidden = k === 'clock' || ph === 'reveal';
     const act = $('act');
     act.disabled = ph === 'memo';
     act.textContent = { memo: 'Memorize…', play: 'Lock in', ready: 'Start', running: 'Stop', reveal: st.idx < 4 ? 'Next round' : 'See results' }[ph];
     $('verdict').hidden = $('key').hidden = ph !== 'reveal';
-    if (ph === 'reveal') {
-      const r = st.results[st.idx];
-      $('pts').innerHTML = `${r.s}<small> / 100</small>`;
-      $('err').textContent = S.describe(k, st.puzzle, r.g);
-    }
-    marks();
+    stage.style.cursor = ph === 'play' ? 'crosshair' : 'default';
+    progress();
+    draw();
+  }
+
+  function setGuess(v) {
+    const k = kind(), [a, b] = S.DIALS[k];
+    st.guess = k === 'hue' ? ((v % 360) + 360) % 360 : clamp(v, a, b);
     draw();
   }
 
   function startRound() {
     const k = kind(), p = st.puzzle[k], my = ++token;
     st.phase = k === 'hue' ? 'memo' : k === 'clock' ? 'ready' : 'play';
-    if (S.DIALS[k]) { valueToDial(k, p.start); st.guess = dialToValue(k); }
-    if (k === 'hue') setTimeout(() => { if (my === token && st.phase === 'memo') { st.phase = 'play'; ui(); dial.focus(); } }, 3000);
+    if (S.DIALS[k]) st.guess = p.start;
+    if (k === 'hue') setTimeout(() => { if (my === token && st.phase === 'memo') { st.phase = 'play'; ui(); stage.focus({ preventScroll: true }); } }, 3000);
     ui();
   }
 
   function lock(g) {
     const k = kind();
-    st.results.push({ k, g, s: S.score(k, st.puzzle, g) });
+    const r = { k, g, s: S.score(k, st.puzzle, g) };
+    st.results.push(r);
     st.phase = 'reveal';
     if (st.mode === 'daily') { store.progress = { day: st.seed, results: st.results }; save(); }
+    $('pts').innerHTML = `0<small> / 100</small>`;
+    $('err').textContent = S.describe(k, st.puzzle, g);
     ui();
-    $('act').focus();
+    countUp($('pts'), r.s);
+    $('act').focus({ preventScroll: true });
   }
 
-  $('act').addEventListener('click', () => {
+  function act() {
     if (st.phase === 'play') lock(st.guess);
     else if (st.phase === 'ready') { st.t0 = performance.now(); st.phase = 'running'; ui(); }
     else if (st.phase === 'running') lock((performance.now() - st.t0) / 1000);
     else if (st.phase === 'reveal') { st.idx += 1; st.idx < 5 ? startRound() : finish(); }
+  }
+  $('act').addEventListener('click', act);
+  $('less').addEventListener('click', () => setGuess(st.guess - STEP[kind()]));
+  $('more').addEventListener('click', () => setGuess(st.guess + STEP[kind()]));
+
+  // Direct manipulation: the pointer position on the stage sets the value
+  function fromPointer(e) {
+    const m = stage.getScreenCTM();
+    if (!m) return;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const x = pt.x - 50, y = pt.y - 50, k = kind();
+    if (k === 'hue') setGuess((Math.atan2(x, -y) * 180) / Math.PI);
+    else if (k === 'ruler') setGuess(pt.x - 34);
+    else if (k === 'area') setGuess(2 * Math.max(Math.abs(pt.x - 70), Math.abs(y)));
+    else if (k === 'level') { let a = (Math.atan2(y, x) * 180) / Math.PI; if (a > 90) a -= 180; if (a < -90) a += 180; setGuess(a); }
+  }
+  stage.addEventListener('pointerdown', (e) => {
+    if (kind() === 'clock' && (st.phase === 'ready' || st.phase === 'running')) { act(); return; }
+    if (st.phase !== 'play') return;
+    stage.setPointerCapture(e.pointerId);
+    fromPointer(e);
   });
-  dial.addEventListener('input', () => { if (st.phase === 'play') { st.guess = dialToValue(kind()); draw(); } });
+  stage.addEventListener('pointermove', (e) => { if (st.phase === 'play' && stage.hasPointerCapture(e.pointerId)) fromPointer(e); });
+
+  document.addEventListener('keydown', (e) => {
+    if (!st || st.phase === 'done' || $('play').hidden) return;
+    // Enter always means "lock in / next", even right after pressing a nudge button
+    const k = kind(), onBtn = e.target === $('act');
+    if (st.phase === 'play' && STEP[k] && /^Arrow/.test(e.key)) {
+      const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 1;
+      setGuess(st.guess + dir * STEP[k] * (e.shiftKey ? 10 : 1));
+      e.preventDefault();
+    } else if ((e.key === 'Enter' || (e.key === ' ' && k === 'clock')) && !onBtn && !e.repeat) {
+      act(); e.preventDefault();
+    }
+  });
 
   function finish() {
     st.phase = 'done';
@@ -141,14 +208,15 @@
     $('dlabel').textContent = st.mode === 'daily' ? `Squint #${st.seed} · today's score` : 'Practice score (not counted)';
     $('total').innerHTML = `${sum}<small>/500</small>`;
     $('rank').textContent = S.rank(sum);
-    $('rows').innerHTML = st.results.map((r) => `<div class="row"><b>${NAMES[r.k]}</b><div class="bar"><i style="width:${r.s}%"></i></div>
+    $('rows').innerHTML = st.results.map((r) => `<div class="row" style="--c:${ACC[r.k]}"><b>${NAMES[r.k]}</b><div class="bar"><i style="width:${r.s}%"></i></div>
       <span class="n">${r.s}</span><span class="d">${S.describe(r.k, st.puzzle, r.g)}</span></div>`).join('');
     const s = store.stats || {};
     $('stats').innerHTML = [[s.played || 0, 'Played'], [s.streak || 0, 'Streak'], [S.average(s), 'Average'], [s.best || 0, 'Best']]
       .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     $('today').hidden = st.mode === 'daily';
     $('copyout').hidden = true;
-    marks();
+    document.documentElement.style.setProperty('--acc', 'var(--cy)');
+    progress();
     clearInterval(tick); countdown(); tick = setInterval(countdown, 30000);
   }
 
@@ -170,7 +238,7 @@
   function begin(mode, seed, results) {
     st = { mode, seed, puzzle: S.makePuzzle(seed), idx: Math.min(results.length, 5), results: [...results], phase: 'play', guess: 0 };
     $('sub').textContent = mode === 'daily'
-      ? `Squint #${seed} · ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`
+      ? `#${seed} · ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`
       : 'Practice set: a random puzzle that does not count toward your stats.';
     if (st.idx >= 5) return finish();
     $('play').hidden = false; $('done').hidden = true; clearInterval(tick);

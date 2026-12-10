@@ -18,6 +18,7 @@ Keep it to 2–4 lines a day: what moved, what's stuck, what got decided.
 - Built the whole MVP in one session: logic + 10 tests, UI, screenshots.
 - Tests caught a start-position bug (slider could start near the answer). Browser check caught the round score sitting below the fold on phones.
 - Open: tolerances are guesses; need a few real players to tune them.
+- PO feedback on v1: clunky, lines too bold for a precision game, visuals dull. v2: direct drag on the stage + fine-step nudges, 1.5px non-scaling hairlines, dark lightbox look with per-round colours, animated reveal and score count-up.
 
 ## Fri
 -

@@ -4,107 +4,118 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Squint</title>
-<meta name="claude:search" content="Squint is a daily perception game with five short rounds: recall a colour, match a line's length, match a circle's area, level a rod inside a tilted frame, and stop an invisible clock. Each round scores out of 100 and the day's total is out of 500, with a shareable grid of coloured squares. It looks like a printer's calibration sheet, with registration marks and cyan, magenta and yellow inks. A brain-teaser in the spirit of Wordle-style daily games.">
+<meta name="claude:search" content="Squint is a daily perception game with five short rounds: recall a colour, match a line's length, match a circle's area, level a rod inside a tilted frame, and stop an invisible clock. You drag hairline shapes directly on a dark lightbox stage, fine-tune with arrow keys, and each round scores out of 100 for a day total out of 500 with a shareable grid. It looks like a calibration screen at night: fine cyan, magenta and yellow lines on near-black. A daily brain-teaser in the spirit of Wordle-style games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;125,800&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a quick daily game, crisp and a little playful
-   IDEA a printer's calibration sheet: registration marks, CMY ink patches, crop lines; your eye is the thing being calibrated
-   PICTURE the square test stage, drawn large, where each round's illusion plays out live
-   COLOUR paper white or press-room black, ink, cyan as the player's mark, magenta as the truth, yellow as the highlight
-   TYPE Archivo 800 for the name and scores, Archivo for the rest
-   LAYOUT laptop: stage left, round card right; phone: title, stage, card stacked in one screen */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#121417,#f1f1ec);--soft:light-dark(#5b6068,#a3a7ad);--stage:light-dark(#f3f3ef,#1c1f24);--stage2:light-dark(#e6e6e0,#262a30);--line:light-dark(#d8d8d2,#33373e);--cy:#00a0d6;--mg:#e5007d;--ye:#ffcc00}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE occasion: a quick daily game, exact and a little electric
+   IDEA a calibration lightbox at night: hairlines, registration marks, CMY inks glowing on black
+   PICTURE the square stage, drawn large, where you drag the shapes themselves
+   COLOUR near-black ground, paper-white reference ink, cyan for you, magenta for the truth, one accent per round
+   TYPE Archivo Expanded 800 for the name and scores, Archivo for the rest
+   LAYOUT laptop: stage left, round card right; phone: title, stage, card in one screen */
+:root{color-scheme:dark;--bg:#0b0c10;--panel:#14161c;--stage:#111318;--ink:#efeee9;--soft:#9aa0ab;--line:#2a2e37;--cy:#1ec8ff;--mg:#ff3d9a;--ye:#ffd23f;--or:#ff8a3d;--vi:#b18cff;--rd:#ff5f57;--acc:var(--cy)}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1080px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px) 40px}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
-h1{font-weight:800;font-size:clamp(34px,6vw,48px);line-height:1;letter-spacing:-.03em;margin:0}
-.sub{color:var(--soft);margin:0;flex:1 1 auto}
-.inks{display:flex;gap:4px}.inks i{width:18px;height:18px;display:block}
-.marks{display:flex;gap:10px;margin:14px 0 0}
-.mk{width:30px;height:30px;color:var(--ink)}
-.mk .fill{fill:var(--cy)}
-.mk.now .ring{stroke:var(--mg);stroke-width:2.4}
-.play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);margin-top:18px;align-items:start}
-.stagebox{position:relative;aspect-ratio:1;background:var(--stage);max-height:min(72svh,560px);width:100%;margin:0 auto}
-.stagebox svg{position:absolute;inset:0;width:100%;height:100%}
-.crop{position:absolute;width:14px;height:14px;border:solid var(--soft);border-width:0}
-.crop.a{top:-8px;left:-8px;border-right-width:1px;border-bottom-width:1px}.crop.b{top:-8px;right:-8px;border-left-width:1px;border-bottom-width:1px}
-.crop.c{bottom:-8px;left:-8px;border-right-width:1px;border-top-width:1px}.crop.d{bottom:-8px;right:-8px;border-left-width:1px;border-top-width:1px}
-.card{display:flex;flex-direction:column;gap:12px}
-.step{margin:0;color:var(--soft);font-weight:600}
-h2{font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0}
-.how{margin:0;max-width:34em}
-.dialrow{padding:6px 0}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:14px;background:var(--trk,var(--stage2));border:1px solid var(--line)}
-input[type=range]::-moz-range-track{height:14px;background:var(--trk,var(--stage2));border:1px solid var(--line)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-9px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
-input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
-input[type=range]:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
-input[type=range]:disabled{opacity:.35;cursor:default}
-.btn{font:800 18px/1 Archivo,system-ui,sans-serif;min-height:52px;padding:0 26px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;align-self:flex-start}
-.btn:hover{background:color-mix(in srgb,var(--ink) 85%,var(--cy))}
-.btn:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
-.btn:disabled{opacity:.4;cursor:default}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn.ghost:hover{background:var(--stage)}
-.verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-left:6px solid var(--ye);padding:4px 0 4px 12px}
-.pts{font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
-.pts small{font-size:16px;color:var(--soft);font-weight:600}
-.err{color:var(--soft)}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(14px,3vw,32px) max(4vw,16px) 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+h1{font-weight:800;font-stretch:125%;font-size:clamp(30px,5vw,44px);line-height:1;letter-spacing:-.02em;margin:0}
+h1 span{color:var(--cy)}
+.sub{color:var(--soft);margin:0;flex:1 1 14em}
+.prog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:16px 0 0}
+.seg{height:34px;background:var(--panel);position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:13px;color:var(--soft)}
+.seg i{position:absolute;left:0;bottom:0;height:3px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.seg b{font-weight:600}
+.seg em{font-style:normal;font-weight:800;color:var(--c);font-variant-numeric:tabular-nums}
+.seg.now{color:var(--ink);box-shadow:inset 0 0 0 1px var(--c)}
+.play{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);margin-top:16px;align-items:start}
+.stagebox{position:relative;aspect-ratio:1;width:100%;max-height:min(74svh,580px);margin:0 auto;background:radial-gradient(circle at 50% 45%,#1a1d24,var(--stage) 70%);border:1px solid var(--line)}
+#stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;outline:none}
+.stagebox:focus-within{border-color:var(--acc)}
+.reg{position:absolute;width:18px;height:18px;color:var(--soft);opacity:.7;pointer-events:none}
+.reg.a{top:8px;left:8px}.reg.b{top:8px;right:8px}.reg.c{bottom:8px;left:8px}.reg.d{bottom:8px;right:8px}
+.me{filter:drop-shadow(0 0 3px rgb(30 200 255 / .55))}
+.truth{filter:drop-shadow(0 0 3px rgb(255 61 154 / .6));animation:in .45s ease-out both}
+@keyframes in{from{opacity:0}to{opacity:1}}
+.timer{animation:drain 3s linear forwards}
+@keyframes drain{to{stroke-dashoffset:100}}
+.card{display:flex;flex-direction:column;gap:14px;background:var(--panel);padding:clamp(16px,2.4vw,26px);border-top:3px solid var(--acc)}
+.step{margin:0;color:var(--soft);font-weight:600;font-size:14px}
+h2{font-size:clamp(30px,4vw,42px);font-weight:800;font-stretch:125%;line-height:1;letter-spacing:-.02em;margin:0;color:var(--acc)}
+h2.rainbow{background:linear-gradient(90deg,#ff5a5a,#ffd23f,#3ee07a,#1ec8ff,#b18cff,#ff3d9a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.how{margin:0}
+.hint{margin:0;color:var(--soft);font-size:14px}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:800 17px/1 Archivo,system-ui,sans-serif;min-height:50px;padding:0 24px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 auto}
+.btn:hover{background:#fff}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.nudge:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1px var(--soft)}
+.nudge{width:50px;min-height:50px;border:0;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:600 22px/1 Archivo,system-ui,sans-serif;cursor:pointer;flex:none}
+.nudge:hover{box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.verdict{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.pts{font-weight:800;font-stretch:125%;font-size:56px;line-height:.9;font-variant-numeric:tabular-nums;color:var(--acc)}
+.pts small{font-size:16px;color:var(--soft);font-weight:600;font-stretch:100%}
+.err{font-size:18px;font-weight:600}
 .key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin:0}
-.key b{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
-.done{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,3vw,40px);margin-top:22px}
-.total{font-weight:800;font-size:clamp(72px,14vw,128px);line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.total small{font-size:.28em;color:var(--soft);letter-spacing:0}
-.rank{font-size:28px;font-weight:800;margin:8px 0 4px}
-.rows{display:grid;gap:10px;align-content:start}
-.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center}
-.row .bar{height:22px;background:var(--stage)}
-.row .bar i{display:block;height:100%;background:var(--cy)}
+.key b{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:4px}
+.done{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,3vw,40px);margin-top:20px}
+.total{font-weight:800;font-stretch:125%;font-size:clamp(76px,14vw,136px);line-height:.85;letter-spacing:-.03em;font-variant-numeric:tabular-nums;background:linear-gradient(100deg,var(--cy),var(--vi) 55%,var(--mg));-webkit-background-clip:text;background-clip:text;color:transparent}
+.total small{font-size:.24em;color:var(--soft);-webkit-text-fill-color:var(--soft);letter-spacing:0}
+.rank{font-size:26px;font-weight:800;margin:10px 0 0}
+.rows{display:grid;gap:14px;align-content:start;background:var(--panel);padding:clamp(16px,2.4vw,26px)}
+.row{display:grid;grid-template-columns:5.2em minmax(0,1fr) 2.4em;gap:4px 12px;align-items:center}
+.row .bar{height:6px;background:var(--line)}
+.row .bar i{display:block;height:100%;background:var(--c)}
 .row .n{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
-.row .d{grid-column:2/4;color:var(--soft);font-size:14px;margin-top:-6px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0}
-.stats div{background:var(--stage);padding:10px}
-.stats b{display:block;font-size:26px;font-weight:800;line-height:1.1}
+.row .d{grid-column:2/4;color:var(--soft);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:20px 0}
+.stats div{background:var(--panel);padding:10px 12px}
+.stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--soft)}
-.btns{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}
-.copyout{width:100%;font:14px/1.4 ui-monospace,monospace;background:var(--stage);color:var(--ink);border:1px solid var(--line);padding:8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.copyout{width:100%;font:14px/1.4 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:8px}
 .next{color:var(--soft);margin:0}
-.foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:6px 24px}
+.foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:6px 24px}
 .foot p{margin:0}
-.timer{transform:rotate(-90deg);transform-origin:50px 50px;animation:drain 3s linear forwards}
-@keyframes drain{to{stroke-dashoffset:264}}
+.foot b{color:var(--ink);font-weight:600}
 [hidden]{display:none!important}
-@media(max-width:700px){.play,.done{grid-template-columns:minmax(0,1fr)}.stagebox{max-height:none;max-width:min(100%,58svh)}.btn{align-self:stretch}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.timer{animation:none}}
+@media(max-width:720px){.play,.done{grid-template-columns:minmax(0,1fr)}.stagebox{max-height:none;max-width:min(100%,56svh)}.seg b{display:none}.seg{justify-content:center}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{gap:12px}}
+@media(prefers-reduced-motion:reduce){.truth,.timer{animation:none}.timer{stroke-dashoffset:50}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <h1>Squint</h1>
+    <h1>Squint<span>.</span></h1>
     <p class="sub" id="sub">Five quick tests of your eye. New set every day.</p>
-    <div class="inks" aria-hidden="true"><i style="background:var(--cy)"></i><i style="background:var(--mg)"></i><i style="background:var(--ye)"></i><i style="background:var(--ink)"></i></div>
   </header>
-  <div class="marks" id="marks" aria-label="Round progress"></div>
+  <div class="prog" id="prog" aria-label="Round progress"></div>
 
   <main class="play" id="play">
-    <div class="stagebox"><span class="crop a"></span><span class="crop b"></span><span class="crop c"></span><span class="crop d"></span>
-      <svg id="stage" viewBox="0 0 100 100" role="img" aria-label="Test stage"></svg></div>
+    <div class="stagebox">
+      <svg class="reg a" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor"/><path d="M9 0v18M0 9h18" stroke="currentColor"/></svg>
+      <svg class="reg b" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor"/><path d="M9 0v18M0 9h18" stroke="currentColor"/></svg>
+      <svg class="reg c" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor"/><path d="M9 0v18M0 9h18" stroke="currentColor"/></svg>
+      <svg class="reg d" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor"/><path d="M9 0v18M0 9h18" stroke="currentColor"/></svg>
+      <svg id="stage" viewBox="0 0 100 100" tabindex="0" role="img" aria-label="Test stage. Drag, or use arrow keys."></svg>
+    </div>
     <section class="card" aria-live="polite">
       <p class="step" id="step">Round 1 of 5</p>
       <h2 id="q">Hue</h2>
       <p class="how" id="how"></p>
       <div class="verdict" id="verdict" hidden><span class="pts" id="pts"></span><span class="err" id="err"></span></div>
-      <div class="dialrow" id="dialrow"><input type="range" id="dial" min="0" max="1000" step="1" aria-label="Adjust"></div>
-      <button class="btn" id="act" type="button">Lock in</button>
       <p class="key" id="key" hidden><span><b style="background:var(--cy)"></b>yours</span><span><b style="background:var(--mg)"></b>correct</span></p>
+      <div class="ctrls">
+        <button class="nudge" id="less" type="button" aria-label="Fine step down">‹</button>
+        <button class="nudge" id="more" type="button" aria-label="Fine step up">›</button>
+        <button class="btn" id="act" type="button">Lock in</button>
+      </div>
+      <p class="hint" id="hint">Drag on the picture. ‹ › or arrow keys for fine steps, Enter to lock in.</p>
     </section>
   </main>
 
