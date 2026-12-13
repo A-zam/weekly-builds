@@ -21,6 +21,7 @@ Keep it to 2–4 lines a day: what moved, what's stuck, what got decided.
 - PO feedback on v1: clunky, lines too bold for a precision game, visuals dull. v2: direct drag on the stage + fine-step nudges, 1.5px non-scaling hairlines, dark lightbox look with per-round colours, animated reveal and score count-up.
 - PO: change the last two rounds. Level and Clock → Middle (Müller-Lyer bisection) and Line-up (Poggendorff). Both are precise drag rounds; a scripted run confirmed every input lands exactly.
 - PO: rooms to play with friends, choosing the games. Built on the artifact database (one doc per player, each writes only their own). Found: view-only viewers can never write, so friends need Contributor access; off claude.ai rooms fall back to same-puzzles-by-link.
+- PO: Area got too easy on repeat (always circle vs square). Now two different shapes from eight, random angles; dragging the far corner resizes. Kept other rounds' puzzles unchanged for rooms in progress.
 
 ## Fri
 -

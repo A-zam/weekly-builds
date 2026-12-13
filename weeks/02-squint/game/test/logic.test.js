@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const BEFORE = JSON.stringify([279, "51.256421", "61.368604", "51.874299"]);
 const assert = require('node:assert/strict');
 const S = require('../logic.js');
 
@@ -17,15 +18,17 @@ test('same seed gives the same puzzle, different seeds differ', () => {
 test('puzzles stay inside their dial ranges for many seeds', () => {
   for (let seed = 1; seed <= 2000; seed++) {
     const p = S.makePuzzle(seed);
-    const side = p.area.r * Math.sqrt(Math.PI);
     assert.ok(p.ruler.len >= S.DIALS.ruler[0] && p.ruler.len <= S.DIALS.ruler[1]);
-    assert.ok(side >= S.DIALS.area[0] && side <= S.DIALS.area[1]);
+    assert.notEqual(p.area.a, p.area.b, 'area always compares two different shapes');
+    assert.ok(p.area.target <= p.area.max, 'the answer is reachable');
+    // both shapes fit on their half of the stage at the answer, and the player's at its largest
+    assert.ok(S.shape(p.area.a).R * p.area.target <= 26 && S.shape(p.area.b).R * p.area.max <= 30.0001);
     assert.ok(p.lineup.y1 >= 25 && p.lineup.y1 <= 75, 'lineup exit stays mid-stage');
     assert.ok(Math.abs(p.middle.cx - 50) >= 3, 'middle line is never centred on the stage');
     // whole Müller-Lyer figure, fins included, fits on the stage
     assert.ok(p.middle.cx - p.middle.len / 2 - p.middle.fin >= 0 && p.middle.cx + p.middle.len / 2 + p.middle.fin <= 100);
     for (const k of ['ruler', 'area', 'middle', 'lineup']) {
-      const [a, b] = S.DIALS[k];
+      const [a, b] = S.range(k, p);
       assert.ok(p[k].start >= a && p[k].start <= b, `${k} start in range`);
     }
   }
@@ -53,7 +56,7 @@ test('perfect answers score 100 and errors past tolerance score 0', () => {
   assert.equal(S.score('hue', p, p.hue.h), 100);
   assert.equal(S.score('hue', p, p.hue.h + 360), 100);
   assert.equal(S.score('ruler', p, p.ruler.len), 100);
-  assert.equal(S.score('area', p, p.area.r * Math.sqrt(Math.PI)), 100);
+  assert.equal(S.score('area', p, p.area.target), 100);
   assert.equal(S.score('middle', p, 0.5), 100);
   assert.equal(S.score('lineup', p, p.lineup.y1), 100);
   assert.equal(S.score('hue', p, p.hue.h + 180), 0);
@@ -72,11 +75,11 @@ test('hue error wraps around the colour wheel', () => {
 test('too long and too short by the same factor score the same', () => {
   const p = S.makePuzzle(3);
   assert.equal(S.score('ruler', p, p.ruler.len * 1.1), S.score('ruler', p, p.ruler.len / 1.1));
-  assert.equal(S.score('area', p, p.area.r * 2), S.score('area', p, (p.area.r * Math.PI) / 2));
+  assert.equal(S.score('area', p, p.area.target * 1.1), S.score('area', p, p.area.target / 1.1));
 });
 
 test('describe gives readable feedback', () => {
-  const p = { ruler: { len: 40 }, hue: { h: 100 }, area: { r: 10 }, lineup: { y1: 50 } };
+  const p = { ruler: { len: 40 }, hue: { h: 100 }, area: { target: 20 }, lineup: { y1: 50 } };
   assert.equal(S.describe('ruler', p, 44), '10% too long');
   assert.equal(S.describe('ruler', p, 40), 'spot on');
   assert.equal(S.describe('hue', p, 88), '12° off the colour');
@@ -143,4 +146,26 @@ test('leaderboard: finished first, by total; junk data is clamped', () => {
 
 test('room share text scales the rank to the number of rounds', () => {
   assert.equal(S.shareRoom({ code: 'abcdef' }, [90, 90]), 'Squint room abcdef · 180/200 · Eagle eye\n🟩🟩');
+});
+
+test('every area shape is normalised to area 1', () => {
+  for (const k of S.SHAPE_KINDS) {
+    const pts = S.shape(k).pts;
+    const a = Math.abs(pts.reduce((acc, [x, y], i) => { const [u, v] = pts[(i + 1) % pts.length]; return acc + x * v - u * y; }, 0)) / 2;
+    assert.ok(Math.abs(a - 1) < 1e-9, k);
+  }
+});
+
+test('area pairs vary: all eight shapes show up on both sides over a month of seeds', () => {
+  const left = new Set(), right = new Set(), pairs = new Set();
+  for (let seed = 1; seed <= 400; seed++) { const { area } = S.makePuzzle(seed); left.add(area.a); right.add(area.b); pairs.add(area.a + area.b); }
+  assert.equal(left.size, 8);
+  assert.equal(right.size, 8);
+  assert.ok(pairs.size >= 50, `only ${pairs.size} pairs`);
+});
+
+test('changing Area did not change the other rounds of existing puzzles', () => {
+  // values recorded from the version before Area shapes varied
+  const p = S.makePuzzle(4);
+  assert.equal(JSON.stringify([p.hue.h, p.ruler.len.toFixed(6), p.middle.len.toFixed(6), p.lineup.y1.toFixed(6)]), BEFORE);
 });

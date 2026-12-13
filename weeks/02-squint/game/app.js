@@ -9,7 +9,7 @@
   const HOW = {
     hue: 'Memorize this colour. When it fades, drag around the ring until the circle matches it.',
     ruler: 'Drag the end of the blue line until it is exactly as long as the white one.',
-    area: 'Drag the corner until the square covers the same area as the circle.',
+    area: 'Drag the corner until the blue shape covers exactly the same area as the white one. Different shapes every time.',
     middle: 'Drag the blue mark to the exact middle of the white line. The fins at the ends are there to fool you.',
     lineup: 'The white line runs behind the grey band. Drag the blue line up or down so it comes out exactly where the white one would.',
   };
@@ -49,6 +49,9 @@
   }
   const knob = (x, y, col = 'var(--cy)') =>
     `<circle cx="${x}" cy="${y}" r="2.6" fill="var(--stage)" stroke="${col}" stroke-width="1.5" ${W}/><circle cx="${x}" cy="${y}" r=".7" fill="${col}"/>`;
+  const AX = 26, BX = 72; // centres of the two Area shapes
+  const turn = ([x, y], cx, cy, sc, deg) => { const c = Math.cos(rad(deg)), n = Math.sin(rad(deg)); return [cx + sc * (x * c - y * n), cy + sc * (x * n + y * c)]; };
+  const poly = (pts, cx, cy, sc, deg) => pts.map((q) => turn(q, cx, cy, sc, deg).map((v) => v.toFixed(2)).join(',')).join(' ');
   const polar = (r, deg) => [50 + r * Math.sin(rad(deg)), 50 - r * Math.cos(rad(deg))];
   function arc(r, frac) {
     const f = clamp(frac, 0.001, 0.999), [x, y] = polar(r, f * 360);
@@ -78,11 +81,12 @@
       if (live) h += knob(34 + g, 50);
       if (rev) h += `<g class="truth">${line(34, 57, 34 + p.len, 57, 'var(--mg)', 1.5, 1.4)}</g>`;
     } else if (k === 'area') {
-      const x = 70 - g / 2, y = 50 - g / 2;
-      h = `<circle cx="27" cy="50" r="${p.r}" fill="var(--ink)"/>
-           <g class="me"><rect x="${x}" y="${y}" width="${g}" height="${g}" fill="rgb(30 200 255 / .16)" stroke="var(--cy)" stroke-width="1.5" ${W}/></g>`;
-      if (live) h += knob(x + g, y + g);
-      if (rev) { const s = p.r * Math.sqrt(Math.PI); h += `<g class="truth"><rect x="${70 - s / 2}" y="${50 - s / 2}" width="${s}" height="${s}" fill="none" stroke="var(--mg)" stroke-width="1.5" ${W}/></g>`; }
+      // Two different shapes at random angles: white is the target, blue is yours (its size = side of an equal-area square)
+      const A = S.shape(p.a), B = S.shape(p.b);
+      h = `<polygon points="${poly(A.pts, AX, 50, p.target, p.ra)}" fill="var(--ink)"/>
+           <g class="me"><polygon points="${poly(B.pts, BX, 50, g, p.rb)}" fill="rgb(30 200 255 / .16)" stroke="var(--cy)" stroke-width="1.5" stroke-linejoin="round" ${W}/></g>`;
+      if (live) h += knob(...turn(B.pts[B.far], BX, 50, g, p.rb));
+      if (rev) h += `<g class="truth"><polygon points="${poly(B.pts, BX, 50, p.target, p.rb)}" fill="none" stroke="var(--mg)" stroke-width="1.5" stroke-linejoin="round" ${W}/></g>`;
     } else if (k === 'middle') {
       // Müller-Lyer figure: the fins at both ends point the same way, so one end is an arrowhead and the other a tail
       const x1 = p.cx - p.len / 2, x2 = p.cx + p.len / 2, y = p.cy, fx = p.fin * Math.cos(rad(35)), fy = p.fin * Math.sin(rad(35));
@@ -144,7 +148,7 @@
   }
 
   function setGuess(v) {
-    const k = kind(), [a, b] = S.DIALS[k];
+    const k = kind(), [a, b] = S.range(k, P());
     st.guess = k === 'hue' ? ((v % 360) + 360) % 360 : clamp(v, a, b);
     draw();
   }
@@ -188,7 +192,7 @@
     const x = pt.x - 50, y = pt.y - 50, k = kind(), p = P();
     if (k === 'hue') setGuess((Math.atan2(x, -y) * 180) / Math.PI);
     else if (k === 'ruler') setGuess(pt.x - 34);
-    else if (k === 'area') setGuess(2 * Math.max(Math.abs(pt.x - 70), Math.abs(y)));
+    else if (k === 'area') setGuess(Math.hypot(pt.x - BX, y) / S.shape(p.area.b).R); // drag the outermost corner
     else if (k === 'middle') { const q = p.middle; setGuess((pt.x - (q.cx - q.len / 2)) / q.len); }
     else if (k === 'lineup') { const q = p.lineup, xr = 50 + q.w / 2; setGuess(pt.y - slope(q) * (Math.max(pt.x, xr) - xr)); } // the line passes through your finger
   }
@@ -262,7 +266,7 @@
     st = { mode, seed, room, rounds, idx: Math.min(results.length, rounds.length), results: [...results], phase: 'play', guess: 0 };
     $('sub').textContent = mode === 'daily'
       ? `#${seed} · ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`
-      : mode === 'room' ? `Room ${room.code.toUpperCase()} · ${rounds.length} rounds with friends`
+      : mode === 'room' ? `Room ${room.code.toUpperCase()} · ${rounds.length} round${rounds.length > 1 ? 's' : ''} with friends`
       : 'Practice set: a random puzzle that does not count toward your stats.';
     if (st.idx >= rounds.length) return finish();
     show('play'); clearInterval(tick);
